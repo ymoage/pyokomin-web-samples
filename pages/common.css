@@ -1,0 +1,162 @@
+/* 見本の画面の共通の見た目（明るい・暗いの両方） */
+:root {
+  --bg: #fffaf2;
+  --panel: #ffffff;
+  --text: #2a2233;
+  --muted: #6b6276;
+  --accent: #ff6fa5;
+  --accent-text: #ffffff;
+  --line: #eadfd3;
+  --ok: #1f8a4c;
+  --warn: #b25a00;
+  --bad: #c0293b;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d1a24;
+    --panel: #282332;
+    --text: #f1ecf7;
+    --muted: #b0a6be;
+    --accent: #ff8fbb;
+    --accent-text: #1d1a24;
+    --line: #3d364a;
+    --ok: #6fd69a;
+    --warn: #ffb867;
+    --bad: #ff8a99;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.6 system-ui, "Segoe UI", "Yu Gothic UI", sans-serif;
+}
+h1 { font-size: 20px; margin: 0 0 12px; }
+h2 { font-size: 17px; margin: 0 0 8px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; max-width: 760px; }
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.field label { min-width: 7em; }
+input[type="text"], input[type="password"], input[type="number"] {
+  font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+}
+input[type="password"] { min-width: 18em; }
+button {
+  font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+.note { color: var(--muted); font-size: 13px; }
+.status { font-weight: bold; }
+.status.open { color: var(--ok); }
+.status.waiting, .status.connecting { color: var(--warn); }
+.status.stopped, .status.closed { color: var(--bad); }
+.notice { border-left: 4px solid var(--warn); padding: 4px 10px; margin: 8px 0; }
+.hidden { display: none; }
+
+/* ---- メーター ---- */
+:root {
+  --role-owner: #f6b400;
+  --role-moderator: #5b7cff;
+  --role-member: #1fa463;
+  --role-viewer: #b8aec6;
+  --role-unknown: #8a8394;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --role-viewer: #6f6680; --role-unknown: #55505e; }
+}
+.meter h3 { font-size: 15px; margin: 16px 0 6px; }
+.meter-gauge { text-align: center; }
+.gauge { width: 100%; max-width: 340px; }
+.gauge-track { fill: none; stroke: var(--line); stroke-width: 14; stroke-linecap: round; }
+.gauge-hot { fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round; opacity: 0.55; }
+.gauge-ticks line { stroke: var(--muted); stroke-width: 2; }
+.gauge-max { fill: var(--muted); font-size: 12px; }
+.gauge-needle { transform-origin: 0 0; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.gauge-needle line { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
+.gauge-needle circle { fill: var(--text); }
+@media (prefers-reduced-motion: reduce) {
+  .gauge-needle { transition: none; }
+}
+.meter-value { font-size: 40px; font-weight: bold; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.meter-totals { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.meter-stat { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; min-width: 7em; }
+.meter-stat-value { font-size: 22px; font-weight: bold; font-variant-numeric: tabular-nums; }
+.meter-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.meter-seg { height: 100%; }
+.meter-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 13px; }
+.meter-key::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.role-owner, .meter-key.role-owner::before { background: var(--role-owner); }
+.role-moderator, .meter-key.role-moderator::before { background: var(--role-moderator); }
+.role-member, .meter-key.role-member::before { background: var(--role-member); }
+.role-viewer, .meter-key.role-viewer::before { background: var(--role-viewer); }
+.role-unknown, .meter-key.role-unknown::before { background: var(--role-unknown); }
+.meter-key { background: none; }
+.meter-money { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.meter-money dt { color: var(--muted); }
+.meter-money dd { margin: 0; font-variant-numeric: tabular-nums; }
+select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+
+/* メーターだけのページ（OBS 用） */
+body.solo { max-width: 420px; }
+body.solo.clear { background: transparent; }
+body.solo.clear .meter-stat { background: rgba(0, 0, 0, 0.35); color: #fff; }
+
+/* ---- コメント欄 ---- */
+.comment-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 60vh; overflow-y: auto; }
+body.solo .comment-list { max-height: none; }
+.comment { padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.comment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+.comment-icon { width: 24px; height: 24px; border-radius: 50%; }
+.comment-badge { width: 16px; height: 16px; }
+.comment-name { font-weight: bold; color: var(--muted); }
+.role-name-owner { color: var(--role-owner); }
+.role-name-moderator { color: var(--role-moderator); }
+.role-name-member { color: var(--role-member); }
+.comment-role, .comment-mark { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); }
+.comment-mark { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.comment-body { margin-top: 2px; }
+.comment-emoji { width: 20px; height: 20px; vertical-align: -4px; }
+.comment-sticker { display: block; width: 72px; height: 72px; margin-top: 4px; }
+.comment-kind { font-size: 12px; font-weight: bold; }
+.comment.kind-superchat, .comment.kind-sticker { border-left: 4px solid var(--role-owner); }
+.comment.kind-membership { border-left: 4px solid var(--role-member); }
+.comment a { color: var(--accent); }
+body.solo.clear .comment { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); border-bottom-color: transparent; }
+
+/* ---- 配信の様子 ---- */
+.stream-cards { display: grid; gap: 12px; }
+.stream-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--bg); }
+.stream-card.focus { border-color: var(--accent); }
+.stream-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stream-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.stream-pinned, .stream-poll { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.stream-poll-q { font-weight: bold; }
+.stream-poll-choices { list-style: none; margin: 6px 0; padding: 0; }
+.stream-poll-choices li { position: relative; padding: 2px 0; }
+.stream-poll-bar { height: 6px; border-radius: 999px; background: var(--accent); margin-top: 2px; }
+.stream-moments { padding-left: 20px; }
+
+/* ---- 絞り込み ---- */
+.filter-group { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px 10px; margin: 0 0 10px; }
+.filter-group legend { padding: 0 4px; font-weight: bold; font-size: 14px; }
+.filter-check { display: inline-flex; align-items: center; gap: 4px; margin: 4px 14px 0 0; }
+
+/* ---- 出来事 ---- */
+.event-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.event-item { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.event-item.event-effect { border-left: 4px solid var(--role-owner); }
+.event-item.event-share { border-left: 4px solid var(--role-moderator); }
+.event-raw { font-size: 12px; max-height: 200px; overflow: auto; background: var(--bg); padding: 6px; border-radius: 6px; }
+
+/* ---- やり取りの記録 ---- */
+.rawlog summary { cursor: pointer; }
+.rawlog-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 60vh; overflow-y: auto; }
+.rawlog-item { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.rawlog-head { font-size: 12px; color: var(--muted); }
+.rawlog-out .rawlog-head { color: var(--accent); }
+.rawlog-text { margin: 2px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }

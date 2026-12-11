@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Pyokomin の見本</title>
+<link rel="stylesheet" href="common.css">
+<!-- つなぐ部品（外に出す名前は PyokominClient の1つ）と画面ごとのファイル。モジュールにしない（手元のファイルとして開けるように） -->
+<script src="../src/pyokomin-client.js"></script>
+<script src="../screens/connect/connect-view.js"></script>
+<script src="../screens/meter/meter-logic.js"></script>
+<script src="../screens/meter/meter-view.js"></script>
+<script src="../screens/comments/comments-logic.js"></script>
+<script src="../screens/comments/comments-view.js"></script>
+<script src="../screens/streams/streams-logic.js"></script>
+<script src="../screens/streams/streams-view.js"></script>
+<script src="../screens/filter/filter-logic.js"></script>
+<script src="../screens/filter/filter-view.js"></script>
+<script src="../screens/events/events-logic.js"></script>
+<script src="../screens/events/events-view.js"></script>
+<script src="../screens/history/history-logic.js"></script>
+<script src="../screens/history/history-view.js"></script>
+<script src="../screens/rawlog/rawlog-logic.js"></script>
+<script src="../screens/rawlog/rawlog-view.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<h1>Pyokomin の見本</h1>
+<p class="note">Pyokomin のイベントとプロパティの使い方を、画面ごとに見られます。まず「つなぐ」で鍵を貼ってつないでください。</p>
+
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" aria-selected="true" data-tab="connect">つなぐ</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="meter">メーター</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="comments">コメント欄</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="streams">配信の様子</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="filter">絞り込み</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="events">出来事</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="history">履歴</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="rawlog">やり取りの記録</button>
+</div>
+
+<section class="panel" id="tab-connect" role="tabpanel">
+  <h2>つなぐ</h2>
+  <div class="field">
+    <label for="port">つなぐ先の番号</label>
+    <input type="number" id="port" min="1" max="65535" value="8080">
+    <span class="note">Pyokomin の設定の「連携」の欄に出ている番号</span>
+  </div>
+  <div class="field">
+    <label for="token">連携の鍵</label>
+    <input type="password" id="token" autocomplete="off" spellcheck="false" placeholder="pyk1. で始まる文字列を貼る">
+    <button type="button" id="forget">鍵を消す</button>
+  </div>
+  <p class="note">鍵はこのブラウザの中にだけ保存します（URL や画面には出しません）。</p>
+  <div class="field">
+    <button type="button" class="primary" id="connect">つなぐ</button>
+    <button type="button" id="disconnect" disabled>切る</button>
+  </div>
+  <p>様子: <span class="status" id="status">つないでいません</span></p>
+  <p class="note" id="detail"></p>
+  <p class="notice hidden" id="notice" role="status"></p>
+  <p class="note">見せる範囲: <span id="scope">—</span> ／ 受け取ったイベント: <span id="count">0</span> 通</p>
+</section>
+
+<section class="panel hidden" id="tab-meter" role="tabpanel">
+  <h2>メーター</h2>
+  <p class="note">勢い（1分あたりのコメント）・合計・内訳・スパチャとメンバー。「数と状態だけ」の鍵で足ります。
+    この画面だけを OBS に入れるときは <code>screens/meter/meter.html</code> を開きます（つなぐ先と鍵は「つなぐ」で保存した物を使います）。</p>
+  <div id="meter-host"></div>
+</section>
+
+<section class="panel hidden" id="tab-comments" role="tabpanel">
+  <h2>コメント欄</h2>
+  <p class="note">本文の部品（文字・リンク・絵文字）と印を出し、消されたコメントは行ごと消します。本文と名前を出すには「コメントの本文まで」の鍵が要ります。
+    この画面だけを OBS に入れるときは <code>screens/comments/comments.html</code> を開きます。</p>
+  <div id="comments-host"></div>
+</section>
+
+<section class="panel hidden" id="tab-streams" role="tabpanel">
+  <h2>配信の様子</h2>
+  <p class="note">Pyokomin で開いている配信ごとに、題名とチャンネル・様子・同時視聴者数と高評価・固定メッセージ・アンケートを出します。変わったら新しい値が届き、出し直します。</p>
+  <div id="streams-host"></div>
+</section>
+
+<section class="panel hidden" id="tab-filter" role="tabpanel">
+  <h2>絞り込み</h2>
+  <p class="note">受け取る物を選んで、購読を送り直します。購読はつないだ線ごとに1つで、あとから送った物が前の物を置き換えます（コメント欄などほかの画面にも効きます）。</p>
+  <div id="filter-host"></div>
+</section>
+
+<section class="panel hidden" id="tab-events" role="tabpanel">
+  <h2>出来事</h2>
+  <p class="note">ギフトなどの演出の行と、Pyokomin のファイル共有が届いた知らせです。どちらも購読の種類（types）に入れたときだけ届きます。演出の行の種類と中身は YouTube の作りで変わるので、「何か起きた」ことだけを使うのが安全です。</p>
+  <div id="events-host"></div>
+</section>
+
+<section class="panel hidden" id="tab-history" role="tabpanel">
+  <h2>履歴</h2>
+  <p class="note">Pyokomin が持っている過去の発言を、頼んだときだけ読みます（イベントとしては流れません）。返事の「続きの印」を次の頼みに入れると、さらに前のページが返ります。</p>
+  <div id="history-host"></div>
+</section>
+
+<section class="panel hidden" id="tab-rawlog" role="tabpanel">
+  <h2>やり取りの記録</h2>
+  <p class="note">送った頼みと届いた物を、生のまま並べます（仕様の勉強用）。鍵と名乗りの印は伏せて出します。画面の写しを人に見せるときも、本文や名前が写ることに気をつけてください。</p>
+  <div id="rawlog-host"></div>
+</section>
+</body>
+</html>

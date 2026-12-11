@@ -1,0 +1,10 @@
+{
+  "name": "pyokomin-web-samples",
+  "private": true,
+  "license": "MIT",
+  "description": "Pyokomin のイベントとプロパティの見本（Web ページ）",
+  "scripts": {
+    "test": "node --test --test-timeout=20000 \"test/*.test.mjs\"",
+    "fake-server": "node tools/fake-server.mjs"
+  }
+}

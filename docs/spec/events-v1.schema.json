@@ -1,0 +1,634 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pyokomin.com/schemas/events-v1.schema.json",
+  "title": "Pyokomin のイベントとプロパティ v1",
+  "description": "events-v1.md の形。Pyokomin から届く物は知らない欄を許す（§12）。外部アプリから送る頼みは、Pyokomin が知らない欄を断るので閉じる。",
+  "anyOf": [
+    { "$ref": "#/$defs/ServerMessage" },
+    { "$ref": "#/$defs/Request" }
+  ],
+  "$defs": {
+    "Time": {
+      "description": "UTC の時刻（ISO 8601・小数の秒は 0〜6 桁）",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+    },
+    "TimeOrNull": { "anyOf": [{ "$ref": "#/$defs/Time" }, { "type": "null" }] },
+    "HttpsUrlOrNull": {
+      "anyOf": [{ "type": "string", "pattern": "^https://" }, { "type": "null" }]
+    },
+    "StringOrNull": { "type": ["string", "null"] },
+    "IntOrNull": { "type": ["integer", "null"] },
+    "RequestId": { "type": "string", "minLength": 1, "maxLength": 64 },
+
+    "ServerMessage": {
+      "description": "Pyokomin から届く物（§4-1）: 名乗りの物・頼みへの返事・イベント",
+      "anyOf": [
+        { "$ref": "#/$defs/AuthChallenge" },
+        { "$ref": "#/$defs/AuthOk" },
+        { "$ref": "#/$defs/Reply" },
+        { "$ref": "#/$defs/Event" }
+      ]
+    },
+
+    "AuthChallenge": {
+      "type": "object",
+      "required": ["type", "specVersion", "challenge"],
+      "properties": {
+        "type": { "const": "auth.challenge" },
+        "specVersion": { "type": "string" },
+        "challenge": { "type": "string", "minLength": 1 }
+      }
+    },
+    "AuthOk": {
+      "type": "object",
+      "required": ["type", "specVersion", "scope"],
+      "properties": {
+        "type": { "const": "auth.ok" },
+        "specVersion": { "type": "string" },
+        "scope": { "enum": ["counts", "text"] },
+        "nickname": { "type": "boolean", "description": "鍵で「呼び名を含める」を選んでいるか（1.1 から）" }
+      }
+    },
+
+    "Reply": {
+      "anyOf": [
+        { "$ref": "#/$defs/Reply.properties" },
+        { "$ref": "#/$defs/Reply.subscribed" },
+        { "$ref": "#/$defs/Reply.history" },
+        { "$ref": "#/$defs/Reply.error" }
+      ]
+    },
+    "Reply.properties": {
+      "type": "object",
+      "required": ["replyTo", "type", "data"],
+      "properties": {
+        "replyTo": { "$ref": "#/$defs/RequestId" },
+        "type": { "const": "properties" },
+        "data": { "$ref": "#/$defs/Properties" }
+      }
+    },
+    "Reply.subscribed": {
+      "type": "object",
+      "required": ["replyTo", "type"],
+      "properties": {
+        "replyTo": { "$ref": "#/$defs/RequestId" },
+        "type": { "const": "subscribed" },
+        "resume": { "enum": ["ok", "gap"] }
+      }
+    },
+    "Reply.history": {
+      "type": "object",
+      "required": ["replyTo", "type", "stream", "messages", "next", "source", "countedFrom"],
+      "properties": {
+        "replyTo": { "$ref": "#/$defs/RequestId" },
+        "type": { "const": "history" },
+        "stream": { "$ref": "#/$defs/StreamRef" },
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/ChatMessageData" } },
+        "next": { "$ref": "#/$defs/StringOrNull" },
+        "source": { "enum": ["record", "memory"] },
+        "countedFrom": { "$ref": "#/$defs/TimeOrNull" }
+      }
+    },
+    "Reply.error": {
+      "type": "object",
+      "required": ["replyTo", "type", "error"],
+      "properties": {
+        "replyTo": { "$ref": "#/$defs/RequestId" },
+        "type": { "const": "error" },
+        "error": { "enum": ["unsupported", "rateLimited", "unknownStream", "badCursor", "failed"] }
+      }
+    },
+
+    "StreamRef": {
+      "type": "object",
+      "required": ["videoId"],
+      "properties": { "videoId": { "type": "string", "minLength": 1 } }
+    },
+
+    "Envelope": {
+      "description": "イベントの外枠（§4-2）",
+      "type": "object",
+      "required": ["specVersion", "eventId", "seq", "type", "occurredAt", "data"],
+      "properties": {
+        "specVersion": { "type": "string" },
+        "eventId": { "type": "string", "minLength": 1 },
+        "seq": { "type": "integer", "minimum": 1 },
+        "type": { "type": "string" },
+        "occurredAt": { "$ref": "#/$defs/Time" },
+        "stream": { "$ref": "#/$defs/StreamRef" },
+        "dropped": { "type": "integer", "minimum": 1 },
+        "resent": { "const": true },
+        "test": {
+          "description": "テストモードが流した試しのイベントだけ（§14・1.1 から）。本物のイベントには付かない",
+          "type": "object",
+          "required": ["scenario", "step", "label"],
+          "properties": {
+            "scenario": { "type": "string", "minLength": 1 },
+            "step": { "$ref": "#/$defs/IntOrNull" },
+            "label": { "type": "string" }
+          }
+        }
+      }
+    },
+    "StreamEnvelope": {
+      "description": "配信ごとのイベントの外枠（stream がある）",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }, { "required": ["stream"] }]
+    },
+    "GlobalEnvelope": {
+      "description": "配信によらないイベントの外枠（stream が無い）",
+      "allOf": [{ "$ref": "#/$defs/Envelope" }, { "not": { "required": ["stream"] } }]
+    },
+
+    "Event": {
+      "anyOf": [
+        { "$ref": "#/$defs/Event.properties" },
+        { "$ref": "#/$defs/Event.streams.changed" },
+        { "$ref": "#/$defs/Event.focus.changed" },
+        { "$ref": "#/$defs/Event.lanes.changed" },
+        { "$ref": "#/$defs/Event.info.changed" },
+        { "$ref": "#/$defs/Event.counters.changed" },
+        { "$ref": "#/$defs/Event.youtube.changed" },
+        { "$ref": "#/$defs/Event.pinned.changed" },
+        { "$ref": "#/$defs/Event.poll.changed" },
+        { "$ref": "#/$defs/Event.stream.started" },
+        { "$ref": "#/$defs/Event.stream.ended" },
+        { "$ref": "#/$defs/Event.test" },
+        { "$ref": "#/$defs/Event.chat.message" },
+        { "$ref": "#/$defs/Event.chat.deleted" },
+        { "$ref": "#/$defs/Event.chat.effect" },
+        { "$ref": "#/$defs/Event.share.arrived" }
+      ]
+    },
+    "Event.properties": {
+      "allOf": [{ "$ref": "#/$defs/GlobalEnvelope" }],
+      "properties": { "type": { "const": "properties" }, "data": { "$ref": "#/$defs/Properties" } }
+    },
+    "Event.streams.changed": {
+      "allOf": [{ "$ref": "#/$defs/GlobalEnvelope" }],
+      "properties": {
+        "type": { "const": "streams.changed" },
+        "data": {
+          "type": "object",
+          "required": ["streams"],
+          "properties": { "streams": { "type": "array", "items": { "$ref": "#/$defs/Stream" } } }
+        }
+      }
+    },
+    "Event.focus.changed": {
+      "allOf": [{ "$ref": "#/$defs/GlobalEnvelope" }],
+      "properties": {
+        "type": { "const": "focus.changed" },
+        "data": {
+          "type": "object",
+          "required": ["videoId"],
+          "properties": { "videoId": { "$ref": "#/$defs/StringOrNull" } }
+        }
+      }
+    },
+    "Event.lanes.changed": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "lanes.changed" },
+        "data": {
+          "type": "object",
+          "required": ["lanes"],
+          "properties": { "lanes": { "type": "array", "items": { "$ref": "#/$defs/Lane" } } }
+        }
+      }
+    },
+    "Event.info.changed": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": { "type": { "const": "info.changed" }, "data": { "$ref": "#/$defs/Info" } }
+    },
+    "Event.counters.changed": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "counters.changed" },
+        "data": { "anyOf": [{ "$ref": "#/$defs/Counters" }, { "type": "null" }] }
+      }
+    },
+    "Event.youtube.changed": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": { "type": { "const": "youtube.changed" }, "data": { "$ref": "#/$defs/Youtube" } }
+    },
+    "Event.pinned.changed": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "pinned.changed" },
+        "data": { "anyOf": [{ "$ref": "#/$defs/Pinned" }, { "type": "null" }] }
+      }
+    },
+    "Event.poll.changed": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "poll.changed" },
+        "data": { "anyOf": [{ "$ref": "#/$defs/Poll" }, { "type": "null" }] }
+      }
+    },
+    "Event.stream.started": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "stream.started" },
+        "data": {
+          "type": "object",
+          "required": ["startedAt"],
+          "properties": { "startedAt": { "$ref": "#/$defs/TimeOrNull" } }
+        }
+      }
+    },
+    "Event.stream.ended": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": { "type": { "const": "stream.ended" }, "data": { "type": "object" } }
+    },
+    "Event.test": {
+      "allOf": [{ "$ref": "#/$defs/GlobalEnvelope" }],
+      "properties": {
+        "type": { "const": "test" },
+        "data": {
+          "type": "object",
+          "required": ["message"],
+          "properties": { "message": { "type": "string" } }
+        }
+      }
+    },
+    "Event.chat.message": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": { "type": { "const": "chat.message" }, "data": { "$ref": "#/$defs/ChatMessageData" } }
+    },
+    "Event.chat.deleted": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "chat.deleted" },
+        "data": {
+          "type": "object",
+          "required": ["messageIds"],
+          "properties": { "messageIds": { "type": "array", "items": { "type": "string" } } }
+        }
+      }
+    },
+    "Event.chat.effect": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "chat.effect" },
+        "data": {
+          "type": "object",
+          "required": ["key", "at", "kind", "raw"],
+          "properties": {
+            "key": { "type": "string" },
+            "at": { "$ref": "#/$defs/Time" },
+            "kind": { "type": "string" },
+            "raw": {}
+          }
+        }
+      }
+    },
+    "Event.share.arrived": {
+      "allOf": [{ "$ref": "#/$defs/StreamEnvelope" }],
+      "properties": {
+        "type": { "const": "share.arrived" },
+        "data": {
+          "type": "object",
+          "required": ["kind", "name", "own"],
+          "properties": {
+            "kind": { "enum": ["file"] },
+            "name": { "$ref": "#/$defs/StringOrNull" },
+            "own": { "type": "boolean" }
+          }
+        }
+      }
+    },
+
+    "ChatMessageData": {
+      "description": "chat.message の data（§5-3）。履歴の1件も同じ形。軽い形では segments と author の4つが無い",
+      "type": "object",
+      "required": ["origin", "message", "marks", "lanes"],
+      "properties": {
+        "origin": { "enum": ["live", "replay"] },
+        "message": {
+          "type": "object",
+          "required": ["id", "publishedAt", "kind", "author"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "publishedAt": { "$ref": "#/$defs/Time" },
+            "kind": { "enum": ["normal", "superchat", "sticker", "membership"] },
+            "segments": { "type": "array", "items": { "$ref": "#/$defs/Segment" } },
+            "author": {
+              "type": "object",
+              "required": ["role", "memberMonths"],
+              "properties": {
+                "channelId": { "$ref": "#/$defs/StringOrNull" },
+                "handle": { "$ref": "#/$defs/StringOrNull" },
+                "iconUrl": { "$ref": "#/$defs/HttpsUrlOrNull" },
+                "memberBadgeUrl": { "$ref": "#/$defs/HttpsUrlOrNull" },
+                "role": { "enum": ["owner", "moderator", "member", "viewer", "unknown"] },
+                "memberMonths": { "type": ["integer", "null"], "minimum": 0 }
+              }
+            },
+            "superchat": {
+              "type": "object",
+              "required": ["amount", "value", "currency", "tier"],
+              "properties": {
+                "amount": { "type": "string" },
+                "value": { "type": "number" },
+                "currency": { "$ref": "#/$defs/StringOrNull" },
+                "tier": { "$ref": "#/$defs/IntOrNull" }
+              }
+            },
+            "sticker": {
+              "type": "object",
+              "required": ["amount", "value", "currency"],
+              "properties": {
+                "amount": { "type": "string" },
+                "value": { "type": "number" },
+                "currency": { "$ref": "#/$defs/StringOrNull" },
+                "imageUrl": { "$ref": "#/$defs/HttpsUrlOrNull" },
+                "alt": { "$ref": "#/$defs/StringOrNull" }
+              }
+            },
+            "membership": {
+              "type": "object",
+              "required": ["type", "months", "levelName", "giftCount"],
+              "properties": {
+                "type": { "enum": ["join", "milestone", "gift", "giftReceived"] },
+                "months": { "$ref": "#/$defs/IntOrNull" },
+                "levelName": { "$ref": "#/$defs/StringOrNull" },
+                "giftCount": { "$ref": "#/$defs/IntOrNull" }
+              }
+            }
+          }
+        },
+        "marks": {
+          "type": "object",
+          "required": ["firstComment", "channelVisit", "gapDays", "renamed", "own"],
+          "properties": {
+            "firstComment": { "type": ["boolean", "null"] },
+            "channelVisit": { "enum": ["first", "returning", null] },
+            "gapDays": { "$ref": "#/$defs/IntOrNull" },
+            "renamed": { "type": "boolean" },
+            "own": { "type": "boolean" },
+            "nickname": { "$ref": "#/$defs/StringOrNull", "description": "Pyokomin の利用者が付けた呼び名（1.1 から・許していない鍵と軽い形では null）" }
+          }
+        },
+        "lanes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Segment": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": { "type": { "const": "text" }, "text": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "required": ["type", "name", "imageUrl", "custom"],
+          "properties": {
+            "type": { "const": "emoji" },
+            "name": { "type": "string" },
+            "imageUrl": { "$ref": "#/$defs/HttpsUrlOrNull" },
+            "custom": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "text", "url"],
+          "properties": {
+            "type": { "const": "link" },
+            "text": { "type": "string" },
+            "url": { "$ref": "#/$defs/HttpsUrlOrNull" }
+          }
+        }
+      ]
+    },
+
+    "Properties": {
+      "description": "プロパティの全部（§7）",
+      "type": "object",
+      "required": ["streams", "focus", "version", "lanes", "streamState"],
+      "properties": {
+        "streams": { "type": "array", "items": { "$ref": "#/$defs/Stream" } },
+        "focus": { "$ref": "#/$defs/StringOrNull" },
+        "version": {
+          "type": "object",
+          "required": ["app", "specVersion"],
+          "properties": { "app": { "type": "string" }, "specVersion": { "type": "string" } }
+        },
+        "lanes": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/Lane" } }
+        },
+        "streamState": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/StreamState" }
+        }
+      }
+    },
+    "Stream": {
+      "type": "object",
+      "required": ["videoId", "title", "channel"],
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/StringOrNull" },
+        "channel": { "$ref": "#/$defs/Channel" }
+      }
+    },
+    "Channel": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": { "id": { "$ref": "#/$defs/StringOrNull" }, "name": { "$ref": "#/$defs/StringOrNull" } }
+    },
+    "Lane": {
+      "type": "object",
+      "required": ["id", "name", "main"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "main": { "type": "boolean" } }
+    },
+    "StreamState": {
+      "description": "配信ごとの物（§7-2）。まだ読めていない物は null か欄が無い",
+      "type": "object",
+      "properties": {
+        "info": { "anyOf": [{ "$ref": "#/$defs/Info" }, { "type": "null" }] },
+        "counters": { "anyOf": [{ "$ref": "#/$defs/Counters" }, { "type": "null" }] },
+        "youtube": { "anyOf": [{ "$ref": "#/$defs/Youtube" }, { "type": "null" }] },
+        "pinned": { "anyOf": [{ "$ref": "#/$defs/Pinned" }, { "type": "null" }] },
+        "poll": { "anyOf": [{ "$ref": "#/$defs/Poll" }, { "type": "null" }] }
+      }
+    },
+    "Info": {
+      "type": "object",
+      "required": ["title", "channel", "kind", "premiere", "startedAt", "own", "restriction"],
+      "properties": {
+        "title": { "$ref": "#/$defs/StringOrNull" },
+        "channel": { "$ref": "#/$defs/Channel" },
+        "kind": { "enum": ["upcoming", "live", "ended", null] },
+        "premiere": { "type": ["boolean", "null"] },
+        "startedAt": { "$ref": "#/$defs/TimeOrNull" },
+        "own": { "type": "boolean" },
+        "restriction": { "enum": ["restricted", null] },
+        "test": { "type": "boolean", "description": "テストモードの配信なら true（§14・1.1 から）" }
+      }
+    },
+    "RoleCounts": {
+      "type": "object",
+      "required": ["total", "owner", "moderator", "member", "viewer", "unknown"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "owner": { "type": "integer", "minimum": 0 },
+        "moderator": { "type": "integer", "minimum": 0 },
+        "member": { "type": "integer", "minimum": 0 },
+        "viewer": { "type": "integer", "minimum": 0 },
+        "unknown": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Money": {
+      "type": "object",
+      "required": ["count", "byCurrency"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "byCurrency": {
+          "description": "鍵は通貨の記号。通貨が分からない分は unknown。金額は小数のことがある",
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    },
+    "Counters": {
+      "type": "object",
+      "required": ["comments", "commenters", "firstCommenters", "superchats", "stickers", "memberships", "lanes", "countedFrom", "complete"],
+      "properties": {
+        "comments": { "$ref": "#/$defs/RoleCounts" },
+        "commenters": { "$ref": "#/$defs/RoleCounts" },
+        "firstCommenters": { "type": "integer", "minimum": 0 },
+        "superchats": { "$ref": "#/$defs/Money" },
+        "stickers": { "$ref": "#/$defs/Money" },
+        "memberships": {
+          "type": "object",
+          "required": ["join", "milestone", "gift", "giftReceived", "giftsTotal"],
+          "properties": {
+            "join": { "type": "integer", "minimum": 0 },
+            "milestone": { "type": "integer", "minimum": 0 },
+            "gift": { "type": "integer", "minimum": 0 },
+            "giftReceived": { "type": "integer", "minimum": 0 },
+            "giftsTotal": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "lanes": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "countedFrom": { "$ref": "#/$defs/Time" },
+        "complete": { "type": "boolean" }
+      }
+    },
+    "ReadValue": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["value", "readAt"],
+          "properties": { "value": { "type": "integer", "minimum": 0 }, "readAt": { "$ref": "#/$defs/Time" } }
+        },
+        { "type": "null" }
+      ]
+    },
+    "Youtube": {
+      "type": "object",
+      "required": ["viewers", "likes"],
+      "properties": { "viewers": { "$ref": "#/$defs/ReadValue" }, "likes": { "$ref": "#/$defs/ReadValue" } }
+    },
+    "Pinned": {
+      "type": "object",
+      "required": ["text"],
+      "properties": { "text": { "$ref": "#/$defs/StringOrNull" } }
+    },
+    "Poll": {
+      "type": "object",
+      "required": ["question", "choices", "votes", "ended"],
+      "properties": {
+        "question": { "$ref": "#/$defs/StringOrNull" },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "percent"],
+            "properties": {
+              "text": { "$ref": "#/$defs/StringOrNull" },
+              "percent": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "votes": { "type": ["integer", "null"] },
+        "ended": { "type": "boolean" }
+      }
+    },
+
+    "Request": {
+      "description": "外部アプリから送る物（§3・§6・§7・§9）。知らない欄は Pyokomin が断るので閉じる",
+      "anyOf": [
+        { "$ref": "#/$defs/Request.auth" },
+        { "$ref": "#/$defs/Request.properties.get" },
+        { "$ref": "#/$defs/Request.subscribe" },
+        { "$ref": "#/$defs/Request.history" }
+      ]
+    },
+    "Request.auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "keyId", "signature"],
+      "properties": {
+        "type": { "const": "auth" },
+        "keyId": { "type": "string" },
+        "signature": { "type": "string", "maxLength": 128 }
+      }
+    },
+    "Request.properties.get": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": { "id": { "$ref": "#/$defs/RequestId" }, "type": { "const": "properties.get" } }
+    },
+    "Request.subscribe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "$ref": "#/$defs/RequestId" },
+        "type": { "const": "subscribe" },
+        "types": {
+          "anyOf": [
+            { "type": "array", "items": { "enum": ["chat.message", "chat.deleted", "chat.effect", "share.arrived"] } },
+            { "type": "null" }
+          ]
+        },
+        "origins": {
+          "anyOf": [{ "type": "array", "items": { "enum": ["live", "replay"] } }, { "type": "null" }]
+        },
+        "kinds": {
+          "anyOf": [
+            { "type": "array", "items": { "enum": ["normal", "superchat", "sticker", "membership"] } },
+            { "type": "null" }
+          ]
+        },
+        "marks": {
+          "anyOf": [
+            { "type": "array", "items": { "enum": ["firstComment", "channelFirst", "channelReturning", "renamed", "own"] } },
+            { "type": "null" }
+          ]
+        },
+        "lanes": {
+          "anyOf": [{ "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64 } }, { "type": "null" }]
+        },
+        "light": { "type": ["boolean", "null"] },
+        "resumeFrom": { "anyOf": [{ "type": "string", "maxLength": 64 }, { "type": "null" }] }
+      }
+    },
+    "Request.history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "stream"],
+      "properties": {
+        "id": { "$ref": "#/$defs/RequestId" },
+        "type": { "const": "history" },
+        "stream": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "before": { "anyOf": [{ "type": "string", "maxLength": 512 }, { "type": "null" }] },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 200 }
+      }
+    }
+  }
+}
